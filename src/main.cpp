@@ -34,7 +34,8 @@ int main ()
             working = !working;
         }
         if(working){
-            update_celestial_objects(obs);
+            obs = update_celestial_objects(obs);
+            obs = detect_collisions(obs);
         }
 
         draw_objects(obs);

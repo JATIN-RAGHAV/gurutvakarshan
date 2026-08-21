@@ -1,9 +1,9 @@
 #include "raylib.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>
-#include <limits>
 #include <random>
 #include "constants.hpp"
 #include <numbers>
@@ -59,47 +59,52 @@ float get_radius(float density,float mass){
     return std::cbrt(thing);
 }
 
+const auto lst = std::vector{
+WHITE,RED,BLUE,VIOLET,GREEN
+};
+
 void draw_objects(std::vector<celestial_object>& obj){
     
     ClearBackground(BLACK);
 
-    for(auto& ces:obj){
+    for(int i =0;i<obj.size();i++){
+        auto& ces = obj[i];
         float radius = get_radius(DENSITY,ces.mass);
-        DrawCircleV(ces.pos,radius, WHITE);
+        DrawCircleV(ces.pos,radius, lst[i%lst.size()]);
     }
 }
 
 Vector2 get_acceleration(std::vector<celestial_object>& obj,
-                          Vector2 c_pos){
+                          Vector2 c_pos,int c_mass){
     Vector2 acc{0,0};
-    
+    float c_radius = get_radius(DENSITY,c_mass);
+
     for(auto&[pos,mass,_]:obj){
-        if(!(c_pos.x == pos.x && c_pos.y == pos.y)){
-            float x_dist = std::abs(c_pos.x - pos.x);
-            float a_x{};
-            if(!x_dist){
-                a_x = 0;
+        if(!(pos.x == c_pos.x && pos.y == c_pos.y)){
+            float d_x = c_pos.x - pos.x;
+            float d_y = c_pos.y - pos.y;
+            float ab_d_x = std::abs(d_x);
+            float ab_d_y = std::abs(d_y);
+
+            float dist = std::sqrt(ab_d_x*ab_d_x + ab_d_y*ab_d_y);
+            dist = std::max(dist,(float)1);
+
+            float radius = get_radius(DENSITY,mass);
+
+            if(dist+Gravity_Buffer < (radius + c_radius))break;
+
+            float acceleration = (G * mass) / (dist*dist);
+
+            if(pos.x > c_pos.x){
+                acc.x += acceleration*(ab_d_x/dist);
             }else{
-                a_x = (G*mass)/(x_dist*x_dist);
+                acc.x -= acceleration*(ab_d_x/dist);
             }
 
-            float y_dist = std::abs(c_pos.y - pos.y);
-            float a_y{};
-            if(!y_dist){
-                a_y = 0;
+            if(pos.y > c_pos.y){
+                acc.y += acceleration*(ab_d_y/dist);
             }else{
-                a_y = (G*mass)/(y_dist*y_dist);
-            }
-
-            if(c_pos.x < pos.x){
-                acc.x += a_x;
-            }else{
-                acc.x -= a_x;
-            }
-            if(c_pos.y < pos.y){
-                acc.y += a_y;
-            }else{
-                acc.y -= a_y;
+                acc.y -= acceleration*(ab_d_y/dist);
             }
         }
     }
@@ -115,21 +120,87 @@ void print_celestial_object(celestial_object& obj){
            obj.mass,obj.pos.x,obj.pos.y,obj.vel.x,obj.vel.y);
 }
 
-void update_celestial_objects(std::vector<celestial_object>& obj){
+std::vector<celestial_object> update_celestial_objects(std::vector<celestial_object>& obj){
     int a{};
+    std::vector<celestial_object> upd{};
     for(auto& ces:obj){
-        auto [a_x,a_y] = get_acceleration(obj, ces.pos);
+        auto [a_x,a_y] = get_acceleration(obj, ces.pos,ces.mass);
 
-        ces.vel.x += a_x * (1.0/FPS);
-        ces.vel.y += a_y * (1.0/FPS);
+        auto upd_obj = ces;
+        upd_obj.vel.x += a_x * (1.0/FPS);
+        upd_obj.vel.y += a_y * (1.0/FPS);
 
-        ces.pos.x += ces.vel.x * (1.0/FPS);
-        ces.pos.y += ces.vel.y * (1.0/FPS);
+        upd_obj.pos.x += upd_obj.vel.x * (1.0/FPS);
+        upd_obj.pos.y += upd_obj.vel.y * (1.0/FPS);
 
         std::cout<<a++<<"->";
         printf("a_x: %8f, a_y: %8f ",a_x,a_y);
-        print_celestial_object(ces);
+        print_celestial_object(upd_obj);
+        upd.push_back(upd_obj);
     }
+
+    return upd;
+}
+
+float find_distance(Vector2 x,Vector2 y){
+    float d_x = std::abs(x.x - y.x);
+    float d_y = std::abs(x.y - y.y);
+
+    float dist = std::sqrt((d_x*d_x) + (d_y*d_y));
+
+    return dist;
+}
+
+
+bool are_colliding(celestial_object& x, celestial_object& y){
+    float r_x = get_radius(DENSITY,x.mass);
+    float r_y = get_radius(DENSITY,y.mass);
+
+    float dist = find_distance(x.pos, y.pos);
+
+    if(dist <= (r_x + r_y)){
+        return true;
+    }
+    return false;
+}
+
+std::vector<celestial_object> detect_collisions(std::vector<celestial_object>& obj){
+    std::vector<celestial_object> res{};
+
+    for(int i =0;i<obj.size();i++){
+        bool collided = false;
+        for(int j = i+1;j<obj.size();j++){
+            if(are_colliding(obj[i], obj[j])){
+                celestial_object nw{};
+
+                nw.mass = obj[i].mass + obj[j].mass;
+
+                if(obj[i].mass > obj[j].mass){
+                    nw.pos = obj[i].pos;
+                }else{
+                    nw.pos = obj[j].pos;
+                }
+
+                float nw_mom_x = (obj[i].mass*obj[i].vel.x) +
+                    (obj[j].mass*obj[j].vel.x);
+
+                float nw_mom_y = (obj[i].mass*obj[i].vel.y) +
+                    (obj[j].mass*obj[j].vel.y);
+
+                nw.vel.x = nw_mom_x/nw.mass;
+                nw.vel.y = nw_mom_y/nw.mass;
+
+                res.push_back(nw);
+                collided = true;
+                break;
+            }
+        }
+        if(!collided){
+            res.push_back(obj[i]);
+        }
+    }
+
+    return res;
 }
 
 
