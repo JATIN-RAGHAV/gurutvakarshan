@@ -57,7 +57,7 @@ std::vector<celestial_object> init_gen(int height,
         ces.vel.x = std::abs(initial_speed*((c_x-(WIDTH>>1))/dist));
         ces.vel.y = std::abs(initial_speed*((c_y-(HEIGHT>>1))/dist));
 
-        if(c_y<0){
+        if(c_y<=0){
             ces.vel.x = -ces.vel.x;
         }
         if(c_x<0){

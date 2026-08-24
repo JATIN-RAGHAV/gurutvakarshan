@@ -10,5 +10,5 @@ const int FPS{30};
 const float time_speed{1};
 const float Gravity_Buffer{100};
 const int INITIAL_MASS{200};
-const float initial_speed{20};
+const float initial_speed{50};
 #endif
