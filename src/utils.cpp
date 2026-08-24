@@ -14,6 +14,7 @@ struct celestial_object{
     Vector2 pos;
     int mass;
     Vector2 vel;
+    Color color;
 
     bool operator<(const celestial_object& other)const{
         if(pos.x != other.pos.x){
@@ -30,8 +31,10 @@ std::vector<celestial_object> init_gen(int height,
                                   int width,
                                   int count){
 
-    std::uniform_int_distribution<> w_dis(width/4,(3*width/4));
-    std::uniform_int_distribution<> h_dis(height/4,(3*height/4));
+    std::vector<Color> color_list{WHITE,RED,BLUE,ORANGE,VIOLET,GREEN,PINK};
+
+    std::uniform_int_distribution<> w_dis(width/8,(7*width/8));
+    std::uniform_int_distribution<> h_dis(height/8,(7*height/8));
 
     std::vector<celestial_object> res{};
 
@@ -39,24 +42,26 @@ std::vector<celestial_object> init_gen(int height,
         float c_x = w_dis(gen);
         float c_y = h_dis(gen);
 
+        float dist = std::sqrt(
+            ((c_x-(WIDTH>>1))*(c_x-(WIDTH>>1)))+
+            ((c_y-(HEIGHT>>1))*(c_y-(HEIGHT>>1)))
+        );
+
         celestial_object ces{
             Vector2{c_x,c_y},
             INITIAL_MASS,
             Vector2{0,0},
+            Color{color_list[i%color_list.size()]}
         };
 
-        if(c_x >= 0){
-            if(c_y >= 0){
-                ces.vel.x = -(initial_speed);
-            }else{
-                ces.vel.y = +(initial_speed);
-            }
-        }else{
-            if(c_y >= 0){
-                ces.vel.y = -(initial_speed);
-            }else{
-                ces.vel.x = +(initial_speed);
-            }
+        ces.vel.x = std::abs(initial_speed*((c_x-(WIDTH>>1))/dist));
+        ces.vel.y = std::abs(initial_speed*((c_y-(HEIGHT>>1))/dist));
+
+        if(c_y<0){
+            ces.vel.x = -ces.vel.x;
+        }
+        if(c_x<0){
+            ces.vel.y = -ces.vel.y;
         }
 
         res.push_back(ces);
@@ -74,10 +79,6 @@ float get_radius(float density,float mass){
     return std::cbrt(thing);
 }
 
-const auto lst = std::vector{
-WHITE,RED,BLUE,VIOLET,GREEN
-};
-
 void draw_objects(std::vector<celestial_object>& obj){
     
     ClearBackground(BLACK);
@@ -85,7 +86,7 @@ void draw_objects(std::vector<celestial_object>& obj){
     for(int i =0;i<obj.size();i++){
         auto& ces = obj[i];
         float radius = get_radius(DENSITY,ces.mass);
-        DrawCircleV(ces.pos,radius, lst[i%lst.size()]);
+        DrawCircleV(ces.pos,radius, ces.color);
     }
 }
 
@@ -94,7 +95,7 @@ Vector2 get_acceleration(std::vector<celestial_object>& obj,
     Vector2 acc{0,0};
     float c_radius = get_radius(DENSITY,c_mass);
 
-    for(auto&[pos,mass,_]:obj){
+    for(auto&[pos,mass,_,__]:obj){
         if(!(pos.x == c_pos.x && pos.y == c_pos.y)){
             float d_x = c_pos.x - pos.x;
             float d_y = c_pos.y - pos.y;
@@ -203,8 +204,10 @@ std::vector<celestial_object> detect_collisions(std::vector<celestial_object>& o
 
                 if(obj[i].mass > obj[j].mass){
                     nw.pos = obj[i].pos;
+                    nw.color = obj[i].color;
                 }else{
                     nw.pos = obj[j].pos;
+                    nw.color = obj[j].color;
                 }
 
                 float nw_mom_x = (obj[i].mass*obj[i].vel.x) +
