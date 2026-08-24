@@ -7,6 +7,7 @@
 #include <random>
 #include "constants.hpp"
 #include <numbers>
+#include <set>
 #include <vector>
 
 struct celestial_object{
@@ -43,6 +44,20 @@ std::vector<celestial_object> init_gen(int height,
             INITIAL_MASS,
             Vector2{0,0},
         };
+
+        if(c_x >= 0){
+            if(c_y >= 0){
+                ces.vel.x = -(initial_speed);
+            }else{
+                ces.vel.y = +(initial_speed);
+            }
+        }else{
+            if(c_y >= 0){
+                ces.vel.y = -(initial_speed);
+            }else{
+                ces.vel.x = +(initial_speed);
+            }
+        }
 
         res.push_back(ces);
     }
@@ -167,10 +182,21 @@ bool are_colliding(celestial_object& x, celestial_object& y){
 std::vector<celestial_object> detect_collisions(std::vector<celestial_object>& obj){
     std::vector<celestial_object> res{};
 
+    std::set<int> collided_index{};
     for(int i =0;i<obj.size();i++){
         bool collided = false;
+        if(collided_index.contains(i)){
+            collided=true;
+            continue;
+        }
         for(int j = i+1;j<obj.size();j++){
+            if(collided_index.contains(j)){
+                continue;
+            }
+
             if(are_colliding(obj[i], obj[j])){
+                collided_index.insert(j);
+
                 celestial_object nw{};
 
                 nw.mass = obj[i].mass + obj[j].mass;
